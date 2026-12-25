@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>توليد رموز التفعيل</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial;background:#111;color:#fff;padding:20px}
+.box{max-width:420px;margin:auto;background:#1c1c1c;padding:22px;border-radius:15px;text-align:center}
+input,select,button{width:100%;padding:14px;margin:8px 0;border:0;border-radius:12px;font-size:16px;text-align:center}
+button{background:#ffc439;font-weight:bold}.copy{background:#25D366;color:#fff}
+#out{background:#fff;color:#111;padding:16px;border-radius:12px;direction:ltr;word-break:break-all}
+p{font-size:13px;color:#ccc;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="box">
+<h2>🔐 توليد رمز تفعيل</h2>
+<p id="state"></p>
+<input id="dev" placeholder="رقم المستخدم: DAF-..." dir="ltr">
+<select id="days"><option value="30">شهري - 29 درهماً</option><option value="365">سنوي - 290 درهماً</option></select>
+<button onclick="gen()">ولّد الرمز</button>
+<div id="out">الرمز سيظهر هنا</div>
+<button class="copy" onclick="copyCode()">📋 نسخ الرمز</button>
+<hr>
+<p>الإعداد (مرة واحدة)</p>
+<button onclick="createKeys()">1. إنشاء المفتاح</button>
+<button onclick="downloadPublic()">2. تنزيل key.js (يُرفع مع التطبيق)</button>
+<button onclick="backup()">3. نسخة سرية من المفتاح (لا ترفعها)</button>
+<p>استرجاع المفتاح من النسخة السرية:</p>
+<input type="file" accept=".json" onchange="restore(this)">
+</div>
+<script>
+const K='daftar_admin_key', ALG={name:'ECDSA',namedCurve:'P-256'};
+const $=id=>document.getElementById(id);
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+const stored=()=>JSON.parse(localStorage.getItem(K)||'null');
+const state=()=>$('state').textContent=stored()?'✅ المفتاح موجود':'⚠️ لا يوجد مفتاح. ابدأ بالإعداد';
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click()}
+async function createKeys(){
+ if(stored()&&!confirm('مفتاح جديد يبطل التفعيل بالمفتاح القديم. متابعة؟'))return;
+ const p=await crypto.subtle.generateKey(ALG,true,['sign','verify']);
+ localStorage.setItem(K,JSON.stringify({priv:await crypto.subtle.exportKey('jwk',p.privateKey),pub:b64(await crypto.subtle.exportKey('raw',p.publicKey))}));state();}
+function downloadPublic(){const k=stored();k?download('key.js',"const PUBLIC_KEY='"+k.pub+"';\n"):alert('أنشئ المفتاح أولاً')}
+function backup(){const k=localStorage.getItem(K);k?download('daftar-secret-key.json',k):alert('أنشئ المفتاح أولاً')}
+function restore(i){i.files[0]?.text().then(t=>{const k=JSON.parse(t);if(!k.priv||!k.pub)throw 1;localStorage.setItem(K,t);state()}).catch(()=>alert('ملف غير صحيح'))}
+async function sign(priv,dev,exp){
+ const key=await crypto.subtle.importKey('jwk',priv,ALG,false,['sign']);
+ return exp+'.'+b64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,new TextEncoder().encode(dev+'|'+exp)));}
+async function gen(){
+ const k=stored(),dev=$('dev').value.trim().toUpperCase();
+ if(!k)return alert('أنشئ المفتاح أولاً');if(!dev)return alert('اكتب رقم المستخدم');
+ const d=new Date();d.setDate(d.getDate()+ +$('days').value);
+ const exp=''+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+ $('out').textContent=await sign(k.priv,dev,exp);}
+function copyCode(){const c=$('out').textContent;if(!c.includes('.'))return alert('ولّد الرمز أولاً');navigator.clipboard.writeText(c).then(()=>alert('تم النسخ'))}
+state();
+</script>
+</body>
+</html>
