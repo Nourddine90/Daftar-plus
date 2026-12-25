@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#16a34a">
+<title>دفتر الديون بلس</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#f1f5f9;color:#0f172a;font-family:Arial;padding:12px 12px 100px;max-width:480px;margin:auto}
+h1{text-align:center;font-size:22px;margin:6px 0}h1 span,.g{color:#16a34a}.r{color:#dc2626}
+.box,details.c{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px;margin-top:10px}
+#stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}#stats .box{text-align:center;font-size:12px}#stats b{display:block;font-size:18px;margin-top:4px}
+input,select{width:100%;padding:11px;border-radius:10px;border:1px solid #cbd5e1;font-size:16px;margin-top:8px;background:#fff}
+button{padding:11px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;border-radius:10px;font-weight:bold;font-size:14px}
+.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1}
+.pri{background:#16a34a;color:#fff;border:0}.warn{background:#f59e0b;border:0}.sub{background:#7c4dff;color:#fff;border:0}.wa{background:#25D366;color:#fff;border:0}
+summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.month>summary{background:#f1f5f9;padding:9px;border-radius:9px;margin-top:8px;font-weight:bold}
+.day{font-size:12px;color:#64748b;margin:8px 0 2px}
+.op{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #e2e8f0;font-size:14px}
+.op small{display:block;color:#64748b}.void{opacity:.45;text-decoration:line-through}
+.x{padding:2px 8px;font-size:11px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:20;overflow:auto}
+.modal>div{background:#fff;border-radius:14px;padding:18px;width:100%;max-width:360px;margin:auto}
+footer{text-align:center;margin-top:18px;font-size:12px;color:#d4af37;font-weight:bold}footer a{color:#16a34a;display:block;margin-top:6px}
+</style>
+</head>
+<body>
+<h1>📒 دفتر <span>الديون</span></h1>
+<div id="stats">
+<div class="box">مجموع الديون<b class="r" id="tDebt"></b></div>
+<div class="box">الزبائن<b id="tCust"></b></div>
+<div class="box">تم استرجاعه<b class="g" id="tPaid"></b></div>
+</div>
+<p id="status" style="text-align:center;color:#b45309;font-size:13px;margin-top:8px"></p>
+<div class="row"><button id="tabC" onclick="setTab('c')">👥 الزبائن</button><button id="tabL" onclick="setTab('l')">🗓️ السجل العام</button></div>
+<div id="tools">
+<button class="pri" style="width:100%;margin-top:8px" onclick="newCust()">➕ زبون جديد</button>
+<input id="q" placeholder="🔍 ابحث بالاسم أو الهاتف" oninput="render()">
+<select id="filter" onchange="render()"><option value="all">كل الزبائن</option><option value="owe">عليهم دين</option><option value="ok">خالصون</option></select>
+</div>
+<div id="list"></div>
+<div class="row"><button onclick="exportData()">⬇️ نسخة احتياطية</button><button onclick="file.click()">⬆️ استرجاع</button></div>
+<input type="file" id="file" accept=".json,application/json" hidden onchange="importData(this)">
+<div class="row"><button class="sub" onclick="showLock()">⭐ الاشتراك</button><button id="installBtn" hidden onclick="install()">📲 تثبيت التطبيق</button></div>
+<button id="oldBtn" hidden style="width:100%;margin-top:8px" onclick="importOld()">📥 نقل زبائني من النسخة القديمة</button>
+<footer>صُنع بحب بواسطة Nourddine Abatal ✨<a href="https://wa.me/212711366556">💬 واتساب للدعم</a></footer>
+
+<div class="modal" id="form"><div>
+<h3 id="fTitle"></h3>
+<div id="fCust"><input id="fName" placeholder="اسم الزبون"><input id="fPhone" type="tel" placeholder="الهاتف (اختياري)"></div>
+<input id="fAmt" inputmode="decimal" placeholder="المبلغ بالدرهم">
+<input id="fNote" placeholder="ملاحظة (مثال: خبز)">
+<div class="row"><button class="pri" onclick="submitForm()">تأكيد ✅</button><button onclick="hide('form')">إلغاء</button></div>
+</div></div>
+
+<div class="modal" id="lock"><div style="text-align:center">
+<h3>⭐ الاشتراك</h3>
+<p style="margin-top:8px">29 درهماً شهرياً أو 290 درهماً سنوياً</p>
+<div class="row"><button class="wa" onclick="askSub('الشهري (29 درهم)')">طلب شهري</button><button class="warn" onclick="askSub('السنوي (290 درهم)')">طلب سنوي</button></div>
+<p style="margin-top:10px">رقمك الخاص: <b id="devId" dir="ltr"></b></p>
+<input id="code" placeholder="رمز التفعيل" dir="ltr">
+<div class="row"><button class="sub" onclick="activate()">تفعيل</button><button onclick="exportData()">حفظ بياناتي</button></div>
+<button style="width:100%;margin-top:8px" onclick="closeLock()">إغلاق</button>
+</div></div>
+
+<script src="key.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
